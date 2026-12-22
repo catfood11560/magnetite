@@ -100,7 +100,10 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Test Japanese locale selection
-        run: cargo test --locked -p magnetite-ui
+        run: |
+          # Git Bash otherwise shadows the Microsoft linker with /usr/bin/link.
+          source scripts/lib.sh
+          cargo test --locked -p magnetite-ui
       - name: Install Inno Setup if needed
         run: |
           if [[ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" && ! -f "/c/Program Files/Inno Setup 6/ISCC.exe" ]]; then
