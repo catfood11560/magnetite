@@ -41,7 +41,7 @@ jobs:
             --jq '.artifacts[] | select(.expired == false) | .name' > "$RUNNER_TEMP/artifacts.txt"
           matrix='[]'
           for arch in x86_64 aarch64; do
-            name="Magnetite-ja-$tag-windows-$arch-${PATCH_SHA:0:7}"
+            name="Magnetite-ja-$tag-windows-$arch-${PATCH_SHA:0:7}-installer"
             if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]] && grep -Fxq "$name" "$RUNNER_TEMP/artifacts.txt"; then
               echo "Already available: $name"
               continue
@@ -101,8 +101,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Test Japanese locale selection
         run: cargo test --locked -p magnetite-ui
-      - name: Build complete portable Windows package
-        run: scripts/build.sh --release --no-archive
+      - name: Install Inno Setup if needed
+        run: |
+          if [[ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" && ! -f "/c/Program Files/Inno Setup 6/ISCC.exe" ]]; then
+            choco install innosetup --yes --no-progress
+          fi
+      - name: Build complete Windows package and installer
+        run: scripts/build.sh --release
       - name: Verify and package
         run: |
           set -euo pipefail
@@ -122,7 +127,10 @@ jobs:
           printf 'Unofficial Japanese localization build\nUpstream: %s (%s)\nLocalization commit: %s\nArchitecture: %s\nUnsigned Windows binaries. Back up your browser profile before testing. An official automatic update may replace this build.\n' "$TAG" "$(git rev-parse HEAD)" "$PATCH_SHA" "$ARCH" > "$stage/BUILD-INFO.txt"
           7z a -tzip -bso0 -bsp0 "$PWD/upload/$output" "$stage"
           7z t "$PWD/upload/$output"
-          (cd upload && sha256sum "$output" > SHA256SUMS)
+          installer="dist/Magnetite-$version-windows-$ARCH-setup.exe"
+          test -s "$installer"
+          cp "$installer" "upload/Magnetite-ja-$version-windows-$ARCH-setup.exe"
+          (cd upload && sha256sum *.zip *.exe > SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ matrix.name }}
