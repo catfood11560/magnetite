@@ -394,8 +394,8 @@
     "windows": {
       "title": "Fenster",
       "as_tabs": {
-        "label": "Fenster als Tabs öffnen",
-        "hint": "Tabs und Fenster, die eine Erweiterung öffnet, und Fenster, die Chromium von selbst öffnet, werden zu Tabs dieses Fensters statt zu eigenen Fenstern. Popup-Fenster, die eine Erweiterung ausdrücklich verlangt, DevTools und die eigenen Popup-Fenster einer Seite bleiben Fenster."
+        "label": "Popup-Fenster als Tabs öffnen",
+        "hint": "Tabs und Fenster, die eine Erweiterung öffnet, Fenster, die Chromium von selbst öffnet, und die Popup-Fenster einer Seite werden zu Tabs dieses Fensters statt zu eigenen Fenstern. Popup-Fenster, die eine Erweiterung ausdrücklich verlangt, DevTools und Bild-im-Bild bleiben Fenster."
       }
     }
   },

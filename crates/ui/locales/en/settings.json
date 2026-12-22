@@ -394,8 +394,8 @@
     "windows": {
       "title": "Windows",
       "as_tabs": {
-        "label": "Open windows as tabs",
-        "hint": "Tabs and windows an extension opens, and windows Chromium opens by itself, become tabs of this window instead of separate windows. Pop-up windows an extension asks for by name, DevTools and a page's own pop-up windows stay windows."
+        "label": "Open pop-up windows as tabs",
+        "hint": "Tabs and windows an extension opens, windows Chromium opens by itself, and a page's pop-up windows become tabs of this window instead of separate windows. Pop-up windows an extension asks for by name, DevTools and picture-in-picture stay windows."
       }
     }
   },

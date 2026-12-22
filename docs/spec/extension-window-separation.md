@@ -1,21 +1,23 @@
 # Windows opened as tabs
 
 Magnetite's pages live in one window's sidebar. A window Chromium opens by
-itself — for an extension, or for a page — breaks that: it is a plain Chrome
-window the sidebar does not know, so an extension working through
-`chrome.tabs` sees no tab in it, a debugger cannot attach to it, and on
-Windows, where such a window cannot be hidden, every retry of the extension
-leaves another window standing. This spec is about keeping those windows
-inside Magnetite as tabs.
+itself — for an extension, or for a page, or as a page's pop-up — breaks
+that: it is a plain Chrome window the sidebar does not know, so an extension
+working through `chrome.tabs` sees no tab in it, a debugger cannot attach
+to it, and on Windows, where such a window cannot be hidden, every retry of
+the extension leaves another window standing. This spec is about keeping
+those windows inside Magnetite as tabs.
 
 ## The setting
 
-Settings → Extensions has **Open windows as tabs** (`settings.windows_as_tabs`,
-on unless turned off; this device's own choice, never synced, applied at
-once without a restart). On, the behaviour below holds. Off, everything is
-as it was before the setting existed: an extension's tab is taken only from
-a page of ours, and a stray window on Windows stays visible until its first
-load closes it.
+Settings → Extensions has **Open pop-up windows as tabs**
+(`settings.windows_as_tabs`, on unless turned off; this device's own
+choice, never synced, applied at once without a restart). The Japanese
+wording of the label is 「ポップアップウィンドウを本体のタブで開く」. On,
+the behaviour below holds. Off, everything is as it was before the setting
+existed: an extension's tab is taken only from a page of ours, a page's
+pop-up opens as a window of its own, and a stray window on Windows stays
+visible until its first load closes it.
 
 ## Extension tabs, whoever asks
 
@@ -40,6 +42,22 @@ attaches to — in these cases:
 A tab asked for without an address opens nothing, as before, unless the
 profile's new tabs open an extension's page (`settings.new_tab_opens`).
 
+## A page's pop-up windows
+
+A pop-up a page opens for itself (`window.open` with window features,
+`NEW_POPUP`) — a sign-in window ("Sign in with Google") is the common one —
+becomes a tab of this window with the setting on: it is taken as the page's
+own tab (`expect_page_tab`), beside the page that opened it. The tab is the
+very browser Chromium made for the pop-up, so the pop-up keeps its way back
+to its opener, as it does in a window of its own. With the setting off, the
+pop-up opens as a real window, as in other browsers.
+
+The tab route is the one a page's foreground tab already takes, and it
+declines where it declines there: a page locked to its site that is not
+signing in (its links open as a peek instead), a mini window's page, and a
+pop-up with no address to show. Those pop-ups open as windows, as before —
+by those features' own rules, not this setting's.
+
 ## Stray windows
 
 A browser Chromium made in a window of its own (a *stray*) is hidden at
@@ -63,11 +81,6 @@ a window for the reason given:
 - **DevTools windows** Chromium opens itself (Inspect on an extension
   popup): they have no address to open as a tab. They are shown, never
   hidden.
-- **A page's pop-up window** (`window.open` with window features,
-  `NEW_POPUP`): the page sizes and positions it and talks back to its
-  opener through `window.opener`; sign-in popups fail without that. A
-  page's tab without features is a different case: it is already taken as
-  the page's own tab (`expect_page_tab`).
 - **Picture-in-picture** (`documentPictureInPicture`): Chromium's own
   floating window, filled by its opener; it has no address to open
   elsewhere, and refusing it leaves the page with none.

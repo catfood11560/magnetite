@@ -483,7 +483,9 @@ impl Engine {
 
     /// Whether the tab the page in `opener` asks for, in front and showing
     /// `url`, comes to us as the page's own popup (`adopt_extension_tab`
-    /// takes its view) and not as an address to open. The page then gets a
+    /// takes its view) and not as an address to open. A page's pop-up
+    /// window (`window.open` with window features) is asked for this way
+    /// too, with windows as tabs on (`on_before_popup`). The page then gets a
     /// window back, as in other browsers: one that gets none takes its
     /// popup for blocked, and some then go to the address themselves, so it
     /// opened twice (the ads in Google's results). Not for a page locked to
@@ -1828,8 +1830,9 @@ wrap_browser_view_delegate! {
             if is_devtools != 0 {
                 return Some(crate::devdock::DevToolsViewDelegate::new());
             }
-            // An extension's tab, or a page's, becomes a page like this
-            // one; a page's popup window keeps CEF's default view.
+            // An extension's tab, or a page's — its pop-up window taken as
+            // one included — becomes a page like this one; a popup window
+            // not taken as a tab keeps CEF's default view.
             let engine = Engine::global();
             let tab = engine.lock().pending_tab.is_some();
             tab.then(|| ContentViewDelegate::new(engine.chrome_toolbar()))
@@ -1841,9 +1844,10 @@ wrap_browser_view_delegate! {
             is_devtools: ::std::os::raw::c_int,
         ) -> ::std::os::raw::c_int {
             // DevTools dock beside the page unless the user wants Chromium's
-            // own window. An extension's tab, or a page's, becomes a page of ours. A
-            // page's popup window (the only other popup that gets here, see
-            // on_before_popup) gets CEF's default window.
+            // own window. An extension's tab, or a page's, becomes a page of
+            // ours. A page's popup window that was not taken as a tab (the
+            // only other popup that gets here, see `on_before_popup`) gets
+            // CEF's default window.
             match (is_devtools != 0, browser_view, popup_browser_view) {
                 (true, Some(source), Some(tools)) => i32::from(Engine::global().dock_devtools(source, tools)),
                 (false, Some(source), Some(tab)) => i32::from(Engine::global().adopt_extension_tab(source, tab)),

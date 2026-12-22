@@ -360,11 +360,21 @@ wrap_life_span_handler! {
             if page_asks_for_app(self.kind, frame.as_deref(), target_url) {
                 return 1;
             }
-            // A page's popup window (`window.open` with window features)
-            // opens as a real window, as in other browsers: sign-in popups
-            // ("Sign in with Google") talk back to their opener and fail
-            // when they get no window. `ContentViewDelegate` gives it one.
+            // A page's popup window (`window.open` with window features).
+            // With windows as tabs on, it is taken as the page's own tab
+            // (`expect_page_tab`): CEF still makes the popup's browser,
+            // and the view delegate adopts it as a tab beside the page, so
+            // the popup keeps its way back to its opener — a sign-in popup
+            // ("Sign in with Google") gets the window it talks back
+            // through, worn as a tab. Where that route declines (a page
+            // locked to its site, a mini window, no address to show), and
+            // with the setting off, the popup opens as a real window, as
+            // in other browsers. `ContentViewDelegate` gives it one.
             if self.kind == Kind::Content && target_disposition == WindowOpenDisposition::NEW_POPUP {
+                if Engine::global().windows_as_tabs() {
+                    let url = target_url.map(CefString::to_string).unwrap_or_default();
+                    Engine::global().expect_page_tab(browser.as_deref(), &url);
+                }
                 return 0;
             }
             // A page's picture-in-picture window (`documentPictureInPicture`,

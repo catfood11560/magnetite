@@ -111,7 +111,8 @@ mod tests {
         assert_eq!(resolve(None, ["fr-FR", "de-AT"]), "de");
         assert_eq!(resolve(None, ["de_CH.UTF-8"]), "de");
         assert_eq!(resolve(None, ["DE"]), "de");
-        assert_eq!(resolve(None, ["fr", "ja-JP"]), "en");
+        assert_eq!(resolve(None, ["fr", "ja-JP"]), "ja");
+        assert_eq!(resolve(None, ["fr", "es-ES"]), "en");
         assert_eq!(resolve::<&str>(None, []), "en");
     }
 
