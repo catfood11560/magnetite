@@ -467,6 +467,9 @@ export function SettingsPage() {
           <Group title={t("settings.extensions.unpacked.title")}>
           <Toggle label={t("settings.extensions.unpacked.keep.label")} hint={t("settings.extensions.unpacked.keep.hint")} help={t("settings.extensions.unpacked.keep.hint_help")} checked={settings.keep_unpacked_extensions} onChange={(v) => update({ keep_unpacked_extensions: v })} />
           </Group>
+          <Group title={t("settings.extensions.windows.title")}>
+          <Toggle label={t("settings.extensions.windows.as_tabs.label")} hint={t("settings.extensions.windows.as_tabs.hint")} checked={settings.windows_as_tabs} onChange={(v) => update({ windows_as_tabs: v })} />
+          </Group>
         </>
       )}
       {sectionId === "sync" && <SyncSection info={info} reload={reload} job={syncJob} setJob={setSyncJob} />}

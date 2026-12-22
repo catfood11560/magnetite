@@ -390,6 +390,13 @@
         "hint": "Unpacked extensions stay on while Developer mode is off, including one another program put into your profile. Applies after Magnetite restarts.",
         "hint_help": "Manifest V2 extensions can only be loaded unpacked, and Chromium switches unpacked extensions off while Developer mode is off."
       }
+    },
+    "windows": {
+      "title": "Windows",
+      "as_tabs": {
+        "label": "Open windows as tabs",
+        "hint": "Tabs and windows an extension opens, and windows Chromium opens by itself, become tabs of this window instead of separate windows. Pop-up windows an extension asks for by name, DevTools and a page's own pop-up windows stay windows."
+      }
     }
   },
   "developer": {

@@ -343,8 +343,16 @@ wrap_life_span_handler! {
                 let url = target_url.map(CefString::to_string).unwrap_or_default();
                 let background = target_disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB;
                 let wishes = crate::content::extension_tab_wishes(extra_info);
-                let taken = self.kind == Kind::Content
-                    && Engine::global().expect_extension_tab(browser.as_deref(), url, background, wishes);
+                let engine = Engine::global();
+                // From a page of ours the tab goes beside that page; from
+                // an extension's background, which owns no page, it goes
+                // beside a page of its profile instead
+                // (`expect_extension_tab_from_context`), with the setting
+                // on. Neither: left to Chromium, whose window then goes
+                // the old way (`stray.rs`).
+                let taken = (self.kind == Kind::Content
+                    && engine.expect_extension_tab(browser.as_deref(), url.clone(), background, wishes))
+                    || engine.expect_extension_tab_from_context(browser.as_deref(), url, background, wishes);
                 return i32::from(!taken);
             }
             // What was expected of an earlier popup that never came.

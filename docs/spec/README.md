@@ -35,6 +35,7 @@ labels say so.
 | [media.md](media.md) | media controls in the sidebar, picture-in-picture |
 | [protected-video.md](protected-video.md) | streaming services that refuse Chromium: their pages in the system's own web engine |
 | [extensions.md](extensions.md) | Chrome extensions: pinned icons, the Extensions menu, popups |
+| [extension-window-separation.md](extension-window-separation.md) | windows Chromium opens by itself, kept inside Magnetite as tabs |
 | [smart-folders.md](smart-folders.md) | folders that fill themselves from GitHub, GitLab, Jira or YouTrack |
 | [sharing.md](sharing.md) | a folder of pinned tabs as a link: what it carries, opening it, adding it to the sidebar |
 | [import.md](import.md) | bringing tabs over from another browser |

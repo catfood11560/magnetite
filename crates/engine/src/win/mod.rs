@@ -44,6 +44,8 @@ unsafe extern "system" {
     fn GetDpiForWindow(hwnd: *mut c_void) -> u32;
     fn SetWindowRgn(hwnd: *mut c_void, region: *mut c_void, redraw: i32) -> i32;
     fn ReleaseCapture() -> i32;
+    fn ShowWindow(hwnd: *mut c_void, cmd: i32) -> i32;
+    fn GetAncestor(hwnd: *mut c_void, flags: u32) -> *mut c_void;
     fn PostMessageW(hwnd: *mut c_void, message: u32, wparam: usize, lparam: isize) -> i32;
     fn SetWindowsHookExW(
         id: i32,
@@ -182,6 +184,30 @@ pub fn keep_keyboard<R>(f: impl FnOnce() -> R) -> R {
 pub fn let_activate(handle: cef::sys::cef_window_handle_t) {
     let hwnd = handle.0 as usize;
     QUIET.with_borrow_mut(|q| q.retain(|&w| w != hwnd));
+}
+
+/// `GetAncestor`: the top-level window above a window.
+const GA_ROOT: u32 = 2;
+/// `ShowWindow`: hide the window.
+const SW_HIDE: i32 = 0;
+/// `ShowWindow`: show the window as it was.
+const SW_SHOW: i32 = 5;
+
+/// Take the window holding the view `handle` off screen, or bring it back:
+/// the top-level window above the browser's own window, which is a child
+/// of the window Chromium made for it (`stray.rs`, the macOS
+/// `show_window_of`).
+pub fn show_window_of(handle: cef::sys::cef_window_handle_t, shown: bool) {
+    let hwnd = handle.0.cast::<c_void>();
+    if hwnd.is_null() {
+        return;
+    }
+    // SAFETY: plain calls from the UI thread, which owns both windows.
+    unsafe {
+        let root = GetAncestor(hwnd, GA_ROOT);
+        let target = if root.is_null() { hwnd } else { root };
+        ShowWindow(target, if shown { SW_SHOW } else { SW_HIDE });
+    }
 }
 
 const WM_NCLBUTTONDOWN: u32 = 0x00A1;

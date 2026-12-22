@@ -273,6 +273,10 @@ pub(crate) struct Inner {
     /// A tab an extension asks for without an address opens the new tab
     /// page of an extension (`set_extension_new_tabs`).
     pub extension_new_tabs: bool,
+    /// Windows Chromium opens by itself become tabs of ours instead of
+    /// separate windows (`set_windows_as_tabs`,
+    /// `extension-window-separation.md`).
+    pub windows_as_tabs: bool,
     /// The top bar is on (`set_top_bar_visible`).
     pub top_bar_visible: bool,
     /// The top bar hides itself while it is on, and floats over the pages
@@ -449,6 +453,7 @@ impl Engine {
                 queued: Vec::new(),
                 chrome_toolbar: config.chrome_toolbar,
                 extension_new_tabs: false,
+                windows_as_tabs: true,
                 top_bar_visible: false,
                 top_bar_auto_hide: false,
                 page_frame: crate::PageFrame::default(),
@@ -773,6 +778,19 @@ impl Engine {
     /// tab opens nothing.
     pub fn set_extension_new_tabs(&self, on: bool) {
         self.lock().extension_new_tabs = on;
+    }
+
+    /// Whether windows Chromium opens by itself — an extension's tab asked
+    /// for from its background, a stray window — become tabs of ours
+    /// instead of separate windows (`extension-window-separation.md`).
+    /// On unless turned off in Settings.
+    pub fn set_windows_as_tabs(&self, on: bool) {
+        self.lock().windows_as_tabs = on;
+    }
+
+    /// See `set_windows_as_tabs`.
+    pub fn windows_as_tabs(&self) -> bool {
+        self.lock().windows_as_tabs
     }
 
     pub fn chrome_toolbar(&self) -> bool {

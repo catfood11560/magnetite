@@ -379,11 +379,71 @@ impl Engine {
         opener: Option<&Browser>,
         url: String,
         background: bool,
-        (index, pinned): (i32, bool),
+        wishes: (i32, bool),
     ) -> bool {
         let Some(ours) = self.tab_owner(opener) else {
             return false;
         };
+        self.expect_extension_tab_beside(ours, opener, url, background, wishes)
+    }
+
+    /// The same for a tab no page of ours asked for: an extension's
+    /// background (its service worker) opens tabs on its own, and the
+    /// browser CEF asks with is the background's, which owns no page here.
+    /// The profile is the one of that browser's request context, and the
+    /// tab goes beside a page of that profile (`fallback_tab_owner`); a
+    /// context Magnetite did not make, or a profile with no page open,
+    /// takes nothing. Only with the setting on (`set_windows_as_tabs`):
+    /// off, such a tab is left to Chromium, whose window then goes the
+    /// stray way (`stray.rs`), as before.
+    pub(crate) fn expect_extension_tab_from_context(
+        &self,
+        opener: Option<&Browser>,
+        url: String,
+        background: bool,
+        wishes: (i32, bool),
+    ) -> bool {
+        if !self.windows_as_tabs() {
+            return false;
+        }
+        let Some(profile) = opener
+            .and_then(ImplBrowser::host)
+            .and_then(|h| h.request_context())
+            .and_then(|c| self.context_id_of(&c))
+        else {
+            return false;
+        };
+        let Some(ours) = self.fallback_tab_owner(&profile) else {
+            return false;
+        };
+        self.expect_extension_tab_beside(ours, opener, url, background, wishes)
+    }
+
+    /// The page a tab an extension's background opens goes beside, in
+    /// profile `profile`: the page of that profile that had the keyboard
+    /// last in the current window, else the one shown there, else the
+    /// profile's most recently made page. None: the profile has no page.
+    fn fallback_tab_owner(&self, profile: &str) -> Option<ContentId> {
+        let inner = self.lock();
+        let pages: Vec<(ContentId, u64)> = inner
+            .contents
+            .iter()
+            .filter(|(_, c)| c.profile == profile)
+            .map(|(id, c)| (*id, c.serial))
+            .collect();
+        pick_fallback_owner(&pages, inner.win.last_focused, inner.win.shown)
+    }
+
+    /// Register the tab an extension opens for `url` beside page `ours`
+    /// (`expect_extension_tab`, `expect_extension_tab_from_context`).
+    fn expect_extension_tab_beside(
+        &self,
+        ours: ContentId,
+        opener: Option<&Browser>,
+        url: String,
+        background: bool,
+        (index, pinned): (i32, bool),
+    ) -> bool {
         let url = if crate::stray::asks_new_tab_page(opener, &url) {
             let Some(page) = self.new_tab_page_beside(ours) else {
                 return false;
@@ -2247,10 +2307,53 @@ wrap_navigation_entry_visitor! {
     }
 }
 
+/// The page of one profile a tab an extension's background opens goes
+/// beside (`Engine::fallback_tab_owner`): among `pages` — the profile's
+/// pages as `(id, serial)` — the one that had the keyboard last, else the
+/// one shown, else the most recently made (the highest serial). A focused
+/// or shown page of another profile does not count.
+fn pick_fallback_owner(
+    pages: &[(ContentId, u64)],
+    last_focused: Option<ContentId>,
+    shown: Option<ContentId>,
+) -> Option<ContentId> {
+    let among = |id: ContentId| pages.iter().any(|(page, _)| *page == id);
+    if let Some(id) = last_focused.filter(|id| among(*id)) {
+        return Some(id);
+    }
+    if let Some(id) = shown.filter(|id| among(*id)) {
+        return Some(id);
+    }
+    pages
+        .iter()
+        .max_by_key(|(_, serial)| *serial)
+        .map(|(id, _)| *id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::SidebarSide::{Left, Right};
+
+    #[test]
+    fn a_fallback_owner_is_the_profiles_page_that_had_the_keyboard_last() {
+        // (id, serial): page 3 was made last, page 2 had the keyboard last.
+        let pages = [(1, 10), (2, 20), (3, 30)];
+        assert_eq!(pick_fallback_owner(&pages, Some(2), Some(3)), Some(2));
+        // The shown page is next, then the most recently made one.
+        assert_eq!(pick_fallback_owner(&pages, None, Some(1)), Some(1));
+        assert_eq!(pick_fallback_owner(&pages, None, None), Some(3));
+    }
+
+    #[test]
+    fn a_fallback_owner_ignores_pages_of_another_profile() {
+        let pages = [(1, 10), (2, 20)];
+        // Focused and shown are pages of another profile (not in `pages`):
+        // the profile's most recently made page is the owner.
+        assert_eq!(pick_fallback_owner(&pages, Some(9), Some(8)), Some(2));
+        // No page of the profile: no owner, the tab is not taken.
+        assert_eq!(pick_fallback_owner(&[], Some(1), Some(1)), None);
+    }
 
     #[test]
     fn a_peek_fits_a_narrow_area() {

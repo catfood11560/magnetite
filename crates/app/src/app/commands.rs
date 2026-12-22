@@ -2810,6 +2810,7 @@ impl MagnetiteApp {
                 Self::apply_devtools_dock(engine, settings.devtools_dock);
                 engine.set_autofill(settings.autofill);
                 engine.set_extension_new_tabs(settings.new_tab_opens == NewTabOpens::Extension);
+                engine.set_windows_as_tabs(settings.windows_as_tabs);
                 magnetite_engine::set_global_privacy_control(settings.global_privacy_control);
                 magnetite_engine::set_strip_tracking_parameters(settings.strip_trackers_on_open);
                 engine.set_ask_before_quitting(settings.ask_before_quitting);

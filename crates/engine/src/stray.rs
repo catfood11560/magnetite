@@ -28,7 +28,18 @@ fn set_shown(browser: &Browser, shown: bool) {
     if let Some(host) = browser.host() {
         crate::mac::show_window_of(host.window_handle(), shown);
     }
-    #[cfg(not(target_os = "macos"))]
+    // Windows could not hide such a window before: it stood on screen
+    // until its first load closed it, and an extension asking again left
+    // another one. Hiding is part of opening windows as tabs, so with
+    // that setting off the window stays as visible as it was. Showing
+    // (DevTools, below) is not the setting's business.
+    #[cfg(target_os = "windows")]
+    if (shown || Engine::global().windows_as_tabs())
+        && let Some(host) = browser.host()
+    {
+        crate::win::show_window_of(host.window_handle(), shown);
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let _ = (browser, shown);
 }
 

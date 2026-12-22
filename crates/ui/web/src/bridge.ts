@@ -386,6 +386,8 @@ export interface Settings {
   chrome_toolbar: boolean;
   /** Unpacked extensions stay on while Developer mode is off; this device's own, applies at the next start. */
   keep_unpacked_extensions: boolean;
+  /** Windows Chromium opens by itself become tabs of the main window instead of separate windows; this device's own. */
+  windows_as_tabs: boolean;
   appearance: Appearance;
   auto_pip: boolean;
   /** One window only: no New Window in the menu bar, its key opens a new tab; this device's own choice. */
