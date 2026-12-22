@@ -1,0 +1,132 @@
+name: Japanese Windows builds
+
+# A fork-only workflow. Never tags or publishes an upstream release.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: japanese-windows-builds
+  cancel-in-progress: false
+
+env:
+  PATCH_SHA: 7bee7ef8ef96c7251b63ef435fcab386e04b1f45
+
+jobs:
+  plan:
+    if: github.repository == 'catfood11560/magnetite'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      needed: ${{ steps.plan.outputs.needed }}
+    steps:
+      - name: Check latest stable upstream release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(gh api repos/magnetite-browser/magnetite/releases/latest --jq .tag_name)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired == false) | .name' > "$RUNNER_TEMP/artifacts.txt"
+          matrix='[]'
+          for arch in x86_64 aarch64; do
+            name="Magnetite-ja-$tag-windows-$arch-${PATCH_SHA:0:7}"
+            if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]] && grep -Fxq "$name" "$RUNNER_TEMP/artifacts.txt"; then
+              echo "Already available: $name"
+              continue
+            fi
+            runner=windows-latest
+            if [[ "$arch" == aarch64 ]]; then runner=windows-11-arm; fi
+            matrix="$(jq -c --arg arch "$arch" --arg runner "$runner" --arg name "$name" '. + [{arch:$arch,runner:$runner,name:$name}]' <<< "$matrix")"
+          done
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          if [[ "$matrix" == '[]' ]]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      ARCH: ${{ matrix.arch }}
+      ARTIFACT_NAME: ${{ matrix.name }}
+      CARGO_TERM_COLOR: always
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: magnetite-browser/magnetite
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - name: Apply the pinned Japanese localization
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          if [[ -d crates/ui/locales/ja ]]; then
+            echo "::error::Upstream now contains Japanese. Check the official release and retire or update this workflow."
+            exit 1
+          fi
+          git fetch --no-tags --depth=2 https://github.com/catfood11560/magnetite.git "$PATCH_SHA"
+          git show --format= --binary "$PATCH_SHA" > "$RUNNER_TEMP/japanese.patch"
+          git apply --check "$RUNNER_TEMP/japanese.patch"
+          git apply "$RUNNER_TEMP/japanese.patch"
+          test -d crates/ui/locales/ja
+          git diff --check
+      - uses: ./.github/actions/setup
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Test Japanese locale selection
+        run: cargo test --locked -p magnetite-ui
+      - name: Build complete portable Windows package
+        run: scripts/build.sh --release --no-archive
+      - name: Verify and package
+        run: |
+          set -euo pipefail
+          source scripts/lib.sh
+          version="$(workspace_version)"
+          [[ "v$version" == "$TAG" ]]
+          [[ "$(host_arch)" == "$ARCH" ]]
+          stage="dist/magnetite-$version"
+          test -s "$stage/magnetite.exe"
+          test -s "$stage/magnetite.dll"
+          test -s "$stage/libcef.dll"
+          test -s "$stage/ui/index.html"
+          test -s "$stage/LICENSE"
+          "$stage/magnetite.exe" --help >/dev/null
+          mkdir -p upload
+          output="$ARTIFACT_NAME.zip"
+          printf 'Unofficial Japanese localization build\nUpstream: %s (%s)\nLocalization commit: %s\nArchitecture: %s\nUnsigned Windows binaries. Back up your browser profile before testing. An official automatic update may replace this build.\n' "$TAG" "$(git rev-parse HEAD)" "$PATCH_SHA" "$ARCH" > "$stage/BUILD-INFO.txt"
+          7z a -tzip -bso0 -bsp0 "$PWD/upload/$output" "$stage"
+          7z t "$PWD/upload/$output"
+          (cd upload && sha256sum "$output" > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.name }}
+          path: upload/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
