@@ -31,7 +31,7 @@ jobs:
       TAG: v0.0.38
       FEATURE_SHA: b043f22420f618383e9f3bf6027058bfb592cd66
       ARCH: ${{ matrix.arch }}
-      ARTIFACT_NAME: Magnetite-popup-v0.0.38-windows-${{ matrix.arch }}-b043f22-r3-installer
+      ARTIFACT_NAME: Magnetite-popup-v0.0.38-windows-${{ matrix.arch }}-b043f22-r4-installer
       CARGO_TERM_COLOR: always
     steps:
       - run: git config --global core.autocrlf false
@@ -78,13 +78,13 @@ jobs:
           7z t "$PWD/upload/$output"
           installer="dist/Magnetite-$version-windows-$ARCH-setup.exe"
           test -s "$installer"
-          cp "$installer" "upload/Magnetite-popup-$version-windows-$ARCH-b043f22-r3-setup.exe"
+          cp "$installer" "upload/Magnetite-popup-$version-windows-$ARCH-b043f22-r4-setup.exe"
           cp "$stage/BUILD-INFO.txt" upload/
           cp "$RUNNER_TEMP/magnetite-help.txt" upload/
           (cd upload && sha256sum *.zip *.exe > SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ${{ matrix.arch == 'x86_64' && 'Magnetite-popup-v0.0.38-windows-x86_64-b043f22-r3-installer' || 'Magnetite-popup-v0.0.38-windows-aarch64-b043f22-r3-installer' }}
+          name: ${{ matrix.arch == 'x86_64' && 'Magnetite-popup-v0.0.38-windows-x86_64-b043f22-r4-installer' || 'Magnetite-popup-v0.0.38-windows-aarch64-b043f22-r4-installer' }}
           path: upload/
           if-no-files-found: error
           compression-level: 0
