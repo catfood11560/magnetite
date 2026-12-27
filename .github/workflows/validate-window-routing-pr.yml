@@ -1,0 +1,81 @@
+name: Validate upstream window routing PR (Windows x64)
+
+on:
+  push:
+    branches: ['ci/validate-automatic-windows-as-tabs']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-window-routing-pr
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'catfood11560/magnetite' && github.ref == 'refs/heads/ci/validate-automatic-windows-as-tabs'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      PR_SHA: 30394fa90a4c4330f6b5d5eafbea49f8325d580e
+      CARGO_TERM_COLOR: always
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact source revision before building
+        run: |
+          set -euo pipefail
+          echo "Validation-only commit: $(git rev-parse HEAD)"
+          echo "PR parent: $(git rev-parse HEAD^)"
+          test "$(git rev-parse HEAD^)" = "$PR_SHA"
+          git diff --name-status HEAD^ HEAD
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/validate-window-routing-pr.yml"
+          git checkout --detach "$PR_SHA"
+          test "$(git rev-parse HEAD)" = "$PR_SHA"
+          echo "Testing exact PR commit: $(git rev-parse HEAD)"
+          git diff --exit-code "$PR_SHA"
+      - uses: ./.github/actions/setup
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Formatting and locale validation
+        run: |
+          set -euo pipefail
+          source scripts/lib.sh
+          cargo fmt --all --check
+          node crates/ui/web/scripts/locales.mjs --missing
+      - name: Native Windows Clippy
+        run: |
+          set -euo pipefail
+          source scripts/lib.sh
+          cargo clippy --locked -p magnetite-engine -p magnetite -p magnetite-ui --all-targets -- -D warnings
+      - name: Native engine, application and locale regression tests
+        run: |
+          set -euo pipefail
+          source scripts/lib.sh
+          cargo test --locked -p magnetite-ui
+          libs="$(target_dir)/debug"
+          PATH="$libs:$PATH" cargo test --locked -p magnetite-engine --lib popup_policy
+          PATH="$libs:$PATH" cargo test --locked -p magnetite-engine --lib fallback_owner
+          PATH="$libs:$PATH" cargo test --locked -p magnetite-engine --lib stray::tests
+          PATH="$libs:$PATH" cargo test --locked -p magnetite --lib ordinary_outbound_links_from_pinned_tabs_and_favorites_open_as_tabs
+      - name: Build native Windows release package
+        run: scripts/build.sh --release --no-archive
+      - name: Verify release and source revision
+        run: |
+          set -euo pipefail
+          source scripts/lib.sh
+          version="$(workspace_version)"
+          test "$(host_arch)" = x86_64
+          test "$(git rev-parse HEAD)" = "$PR_SHA"
+          test -s "dist/magnetite-$version/magnetite.exe"
+          test -s "dist/magnetite-$version/magnetite.dll"
+          test -s "dist/magnetite-$version/libcef.dll"
+          test -s "dist/magnetite-$version/ui/index.html"
+          "dist/magnetite-$version/magnetite.exe" --help
+          echo "Windows x64 PR validation complete: $PR_SHA"
