@@ -8,7 +8,7 @@ it as a tab, or put it beside the current tab in split view.
 
 | Trigger | Where |
 |---|---|
-| A click on a link that leaves the tab's site | Pinned tabs and favorites |
+| A click on a link that leaves the tab's site | Pinned tabs (not favorites) |
 | A link that asks for a new tab or window | Pinned tabs and favorites |
 | `Shift`+click on a link | Any tab |
 | "Open Link in Peek" in a link's menu | Any tab |
@@ -19,7 +19,8 @@ it as a tab, or put it beside the current tab in split view.
 
 - Pinned tabs and favorites are locked to the site of their pinned address
   (the same registrable domain), so the tab itself stays where it is. Only
-  clicks count: redirects stay in the tab. A sign-in stays in the tab as
+  clicks count: redirects stay in the tab. A favorite opens an ordinary
+  outbound link as a Today tab instead of a peek. A sign-in stays in the tab as
   well: a click to an OAuth or OpenID Connect sign-in (an address with a
   `client_id` and a `response_type` or a request object), and every click
   while the tab is away from its site, such as on the sign-in page a
@@ -107,9 +108,10 @@ gets no window back. The same goes for a tab opened in the background, and
 for a page of the system's engine. A tab that a page opens in front
 (`window.open`, a link with a target) is the page's own: the page gets its
 window, so a site that goes to the address itself when its window was
-blocked (the ads in Google's results) does not open it twice. In a pinned
-tab or a favorite such a link is a peek, except for a sign-in (see above):
-that tab is the page's own as well, so the sign-in can report back.
+blocked (the ads in Google's results) does not open it twice. Locked pages
+can decline the page-owned tab route. An ordinary outbound link from a
+favorite then opens a Today tab; an explicit peek remains a peek. A sign-in
+can retain its opener so it can report back.
 A page's popup window (`window.open` with window features, such as "Sign
 in with Google") therefore does not become a peek: it opens as a small
 window of its own, as in other browsers, so it can talk back to the page.

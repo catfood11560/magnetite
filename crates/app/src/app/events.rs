@@ -385,6 +385,10 @@ impl EngineDelegate for MagnetiteApp {
                     let from_peek = from.is_some()
                         && (from == s.peek().map(|p| p.content)
                             || from == engine.web_panel_content());
+                    // The tab whose page asked, if it was a tab's page.
+                    let from_tab = from.and_then(|c| s.content_to_tab.get(&c).cloned());
+                    let from_favorite = source == url_policy::Source::Page
+                        && from_tab.as_deref().is_some_and(|id| s.is_favorite(id));
                     let ask = Ask {
                         source,
                         locked,
@@ -392,11 +396,10 @@ impl EngineDelegate for MagnetiteApp {
                         own_window,
                         background,
                         from_peek,
+                        from_favorite,
                     };
                     let from_mini = from.is_some_and(|c| s.minis.iter().any(|m| m.content == c));
                     let target = ask.target(&s.settings.external_links);
-                    // The tab whose page asked, if it was a tab's page.
-                    let from_tab = from.and_then(|c| s.content_to_tab.get(&c).cloned());
                     let opens = ask.opens(s.settings.new_tab_links);
                     (target, opens, from_mini, from_tab)
                 });
@@ -881,15 +884,18 @@ struct Ask {
     background: bool,
     /// The peek or a web panel asked: what it opens becomes a tab.
     from_peek: bool,
+    /// A favorite's outbound link opens as a tab rather than a peek.
+    from_favorite: bool,
 }
 
 impl Ask {
     /// "Open Link in New Window" gets a mini window. A link from another app
     /// goes where Settings say (`Target::for_other_apps`), also one to a
     /// site with a rule, which only picks the space and profile. A page
-    /// locked to its site, or one that asks
-    /// for a new window, gets a peek, unless it is the peek itself or the
-    /// link opens in the background. Everything else becomes a tab, and so
+    /// locked to its site, or one that asks for a new window, gets a peek,
+    /// unless it is the peek itself or the link opens in the background.
+    /// A favorite's ordinary outbound links go to tabs instead; an explicit
+    /// request for a peek still gets one. Everything else becomes a tab, and so
     /// does every file dropped on a page, a locked one too: one tab per file.
     fn target(&self, external_links: &str) -> Target {
         if self.own_window {
@@ -901,7 +907,9 @@ impl Ask {
                 return target;
             }
         }
-        let locked = self.locked && self.source != url_policy::Source::Drop;
+        let locked = self.locked
+            && self.source != url_policy::Source::Drop
+            && !(self.source == url_policy::Source::Page && self.from_favorite);
         if (locked || self.new_window) && !self.from_peek && !self.background {
             Target::Peek
         } else {
@@ -939,6 +947,7 @@ mod tests {
             own_window: false,
             background: false,
             from_peek: false,
+            from_favorite: false,
         }
     }
 
@@ -981,6 +990,37 @@ mod tests {
             ..ask(Source::Page)
         };
         assert_eq!(locked_background.target("tab"), Target::Tab);
+    }
+
+    #[test]
+    fn ordinary_outbound_links_from_favorites_open_as_tabs() {
+        let pinned = Ask {
+            locked: true,
+            ..ask(Source::Page)
+        };
+        assert_eq!(pinned.target("tab"), Target::Peek);
+        let favorite = Ask {
+            from_favorite: true,
+            ..pinned
+        };
+        assert_eq!(favorite.target("tab"), Target::Tab);
+        assert_eq!(favorite.opens(NewTabLinks::Inactive), NewTabLinks::Switch);
+        let peek = Ask {
+            new_window: true,
+            ..favorite
+        };
+        assert_eq!(peek.target("tab"), Target::Peek);
+        let explicit_window = Ask {
+            own_window: true,
+            ..favorite
+        };
+        assert_eq!(explicit_window.target("tab"), Target::Mini);
+        let background = Ask {
+            background: true,
+            ..favorite
+        };
+        assert_eq!(background.target("tab"), Target::Tab);
+        assert_eq!(background.opens(NewTabLinks::Load), NewTabLinks::Load);
     }
 
     /// Several files dropped on a locked page: the first asks for the front,

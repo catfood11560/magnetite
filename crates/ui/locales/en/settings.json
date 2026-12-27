@@ -128,6 +128,10 @@
   "general": {
     "windows": {
       "title": "Windows",
+      "as_tabs": {
+        "label": "Open automatically created windows as tabs",
+        "hint": "When a web page or an extension opens a new window automatically, open it as a tab whenever possible. Some dedicated windows, developer tools and picture-in-picture remain separate."
+      },
       "single": {
         "label": "Single window mode",
         "hint": "Everything stays in one window. The keys for New Window open a new tab instead.",
@@ -389,13 +393,6 @@
         "label": "Keep unpacked extensions on when Developer mode is off",
         "hint": "Unpacked extensions stay on while Developer mode is off, including one another program put into your profile. Applies after Magnetite restarts.",
         "hint_help": "Manifest V2 extensions can only be loaded unpacked, and Chromium switches unpacked extensions off while Developer mode is off."
-      }
-    },
-    "windows": {
-      "title": "Windows",
-      "as_tabs": {
-        "label": "Open pop-up windows as tabs",
-        "hint": "Tabs and windows an extension opens, windows Chromium opens by itself, and a page's pop-up windows become tabs of this window instead of separate windows. Pop-up windows an extension asks for by name, DevTools and picture-in-picture stay windows."
       }
     }
   },

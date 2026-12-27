@@ -10,10 +10,10 @@ those windows inside Magnetite as tabs.
 
 ## The setting
 
-Settings → Extensions has **Open pop-up windows as tabs**
+Settings → General → Windows has **Open automatically created windows as tabs**
 (`settings.windows_as_tabs`, on unless turned off; this device's own
 choice, never synced, applied at once without a restart). The Japanese
-wording of the label is 「ポップアップウィンドウを本体のタブで開く」. On,
+wording of the label is 「自動で開くウィンドウを本体のタブで開く」. On,
 the behaviour below holds. Off, everything is as it was before the setting
 existed: an extension's tab is taken only from a page of ours, a page's
 pop-up opens as a window of its own, and a stray window on Windows stays
@@ -39,8 +39,14 @@ attaches to — in these cases:
   did not make, or a profile with no page open, takes nothing: the request
   is left to Chromium, whose window goes the stray way below.
 
-A tab asked for without an address opens nothing, as before, unless the
-profile's new tabs open an extension's page (`settings.new_tab_opens`).
+An implicit new-tab page still opens nothing unless the profile's new
+tabs open an extension's page (`settings.new_tab_opens`). With the global
+setting on, an explicitly requested `about:blank` is taken as a real tab
+from creation: callers may navigate or attach to the same Chromium tab ID
+later. This applies uniformly to all extensions; no extension-specific
+preferences or allowlists. When the view callback is reached for a
+context-based request, the recorded same-profile owner is used only after
+the requesting browser and its request context are revalidated.
 
 ## A page's pop-up windows
 
