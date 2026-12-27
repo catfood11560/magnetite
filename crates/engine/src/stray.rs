@@ -18,6 +18,11 @@ use crate::events::{EngineEvent, UrlSource};
 /// A stray browser exists: keep its Chrome window off screen until its
 /// first load says what it is.
 pub(crate) fn hide(browser: &Browser) {
+    // Preserve a popup that Chromium can already identify.
+    #[cfg(target_os = "windows")]
+    if browser.host().is_some_and(|host| is_popup_window(&host)) {
+        return;
+    }
     set_shown(browser, false);
 }
 
@@ -26,7 +31,18 @@ fn set_shown(browser: &Browser, shown: bool) {
     if let Some(host) = browser.host() {
         crate::mac::show_window_of(host.window_handle(), shown);
     }
-    #[cfg(not(target_os = "macos"))]
+    // Windows could not hide such a window before: it stood on screen
+    // until its first load closed it, and an extension asking again left
+    // another one. Hiding is part of opening windows as tabs, so with
+    // that setting off the window stays as visible as it was. Showing
+    // (DevTools, below) is not the setting's business.
+    #[cfg(target_os = "windows")]
+    if (shown || Engine::global().windows_as_tabs())
+        && let Some(host) = browser.host()
+    {
+        crate::win::show_window_of(host.window_handle(), shown);
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let _ = (browser, shown);
 }
 
@@ -115,7 +131,9 @@ impl Engine {
             crate::mac::focus_window_of(host.window_handle());
             return false;
         }
-        // Chromium shows it with the keyboard by itself.
+        // Chromium shows it with the keyboard by itself. On Windows we
+        // may have hidden an unclassified window on creation: reveal it
+        // now that the Chromium tab-pin command identifies it as a popup.
         #[cfg(not(target_os = "macos"))]
         if popup_may_show(url)
             && browser
@@ -123,6 +141,10 @@ impl Engine {
                 .and_then(ImplBrowser::host)
                 .is_some_and(|host| is_popup_window(&host))
         {
+            #[cfg(target_os = "windows")]
+            if let Some(browser) = browser.as_deref() {
+                set_shown(browser, true);
+            }
             return false;
         }
         let blank = opens_nothing(browser.as_deref(), url);

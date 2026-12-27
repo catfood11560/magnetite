@@ -128,6 +128,10 @@
   "general": {
     "windows": {
       "title": "Windows",
+      "as_tabs": {
+        "label": "Open automatically created windows as tabs",
+        "hint": "When a web page or an extension opens a new window automatically, open it as a tab whenever possible. Some dedicated windows, developer tools and picture-in-picture remain separate."
+      },
       "single": {
         "label": "Single window mode",
         "hint": "Everything stays in one window. The keys for New Window open a new tab instead.",

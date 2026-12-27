@@ -276,6 +276,7 @@ export function SettingsPage() {
       {sectionId === "general" && (
         <>
           <Group title={t("settings.general.windows.title")}>
+          <Toggle label={t("settings.general.windows.as_tabs.label")} hint={t("settings.general.windows.as_tabs.hint")} checked={settings.windows_as_tabs} onChange={(v) => update({ windows_as_tabs: v })} />
           <Toggle label={t("settings.general.windows.single.label")} hint={t("settings.general.windows.single.hint")} help={t("settings.general.windows.single.hint_help")} checked={settings.single_window} onChange={(v) => update({ single_window: v })} />
           {!settings.single_window && <Toggle label={t("settings.general.windows.private_window.label")} hint={t("settings.general.windows.private_window.hint")} checked={settings.private_window} onChange={(v) => update({ private_window: v })} />}
           <Toggle label={t("settings.general.windows.panel_autoclose.label")} hint={t("settings.general.windows.panel_autoclose.hint")} checked={settings.panel_autoclose} onChange={(v) => update({ panel_autoclose: v })} />

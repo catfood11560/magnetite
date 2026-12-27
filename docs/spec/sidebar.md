@@ -81,13 +81,14 @@ Magnetite that open as a tab.
 
 | Kind | Shown in | Closing it | Auto-archive | Link to another site |
 |---|---|---|---|---|
-| Favorite | every space | unloads the page, the item stays | never | opens as a peek |
-| Pinned | one space | unloads the page, the item stays | never | opens as a peek |
+| Favorite | every space | unloads the page, the item stays | never | opens as a Today tab |
+| Pinned | one space | unloads the page, the item stays | never | opens as a Today tab |
 | Today | one space | moves the tab to the archive (`archive.md`) | yes | opens in the tab |
 
 A favorite or pinned tab remembers a **home page**: its address when it was
-pinned or added. Its page is locked to that site, and a link that leaves
-the site opens as a peek (`peek.md`). When the page of a
+pinned or added. Its page is locked to that site, and an ordinary link
+that leaves the site opens as a Today tab. An explicit peek still works
+(`peek.md`). When the page of a
 pinned tab has left its home page, the title starts with `/`, and hovering
 the row turns the icon into a back arrow that takes the page back.
 

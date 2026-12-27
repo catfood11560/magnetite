@@ -1,5 +1,5 @@
 //! The site lock of pinned tabs and favorites: a click that leaves the site
-//! of the tab's pinned address opens elsewhere (the app peeks), and the tab
+//! of the tab's pinned address opens elsewhere (the app chooses where), and the tab
 //! stays where it is. A sign-in is let through, since it has to run in the
 //! page that started it and come back there.
 

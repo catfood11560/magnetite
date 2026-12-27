@@ -343,8 +343,16 @@ wrap_life_span_handler! {
                 let url = target_url.map(CefString::to_string).unwrap_or_default();
                 let background = target_disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB;
                 let wishes = crate::content::extension_tab_wishes(extra_info);
-                let taken = self.kind == Kind::Content
-                    && Engine::global().expect_extension_tab(browser.as_deref(), url, background, wishes);
+                let engine = Engine::global();
+                // From a page of ours the tab goes beside that page; from
+                // an extension's background, which owns no page, it goes
+                // beside a page of its profile instead
+                // (`expect_extension_tab_from_context`), with the setting
+                // on. Neither: left to Chromium, whose window then goes
+                // the old way (`stray.rs`).
+                let taken = (self.kind == Kind::Content
+                    && engine.expect_extension_tab(browser.as_deref(), url.clone(), background, wishes))
+                    || engine.expect_extension_tab_from_context(browser.as_deref(), url, background, wishes);
                 return i32::from(!taken);
             }
             // What was expected of an earlier popup that never came.
@@ -352,11 +360,21 @@ wrap_life_span_handler! {
             if page_asks_for_app(self.kind, frame.as_deref(), target_url) {
                 return 1;
             }
-            // A page's popup window (`window.open` with window features)
-            // opens as a real window, as in other browsers: sign-in popups
-            // ("Sign in with Google") talk back to their opener and fail
-            // when they get no window. `ContentViewDelegate` gives it one.
+            // A page's popup window (`window.open` with window features).
+            // With windows as tabs on, an ordinary web popup can be adopted
+            // as the page's own tab, keeping its Chromium opener. Sign-in
+            // popups, requests for an isolated profile and popups without an
+            // address keep their own window, as before. Where the tab route
+            // declines (a site-locked page or a mini window), the popup
+            // keeps its own window as well.
             if self.kind == Kind::Content && target_disposition == WindowOpenDisposition::NEW_POPUP {
+                let engine = Engine::global();
+                let url = target_url.map(CefString::to_string).unwrap_or_default();
+                if crate::content::page_popup_as_tab(&url, engine.windows_as_tabs())
+                    && !link_opens_isolated(browser.as_deref(), &url)
+                {
+                    engine.expect_page_tab(browser.as_deref(), &url);
+                }
                 return 0;
             }
             // A page's picture-in-picture window (`documentPictureInPicture`,

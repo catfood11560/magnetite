@@ -128,6 +128,10 @@
   "general": {
     "windows": {
       "title": "Fenêtres",
+      "as_tabs": {
+        "label": "Ouvrir les fenêtres créées automatiquement dans des onglets",
+        "hint": "Lorsqu’une page web ou une extension ouvre automatiquement une nouvelle fenêtre, elle s’ouvre dans un onglet si possible. Certaines fenêtres dédiées, les outils de développement et le mode image dans l’image restent dans des fenêtres distinctes."
+      },
       "single": {
         "label": "Mode fenêtre unique",
         "hint": "Garde toute votre navigation dans une seule fenêtre. Le raccourci « Nouvelle fenêtre » ouvre un nouvel onglet à la place.",

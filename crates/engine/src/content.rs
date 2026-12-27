@@ -115,6 +115,15 @@ pub(crate) struct PendingTab {
     pub url: String,
     pub background: bool,
     pub by: OpenedBy,
+    /// For a request whose browser is not itself one of our pages, the
+    /// exact requesting browser and its live same-profile tab owner.
+    fallback: Option<FallbackTabOwner>,
+}
+
+struct FallbackTabOwner {
+    owner: ContentId,
+    source_browser: i32,
+    profile: String,
 }
 
 /// Space between split pages (and around docked `DevTools`).
@@ -376,25 +385,107 @@ impl Engine {
     /// once (`adopt_extension_tab`). A tab without an address, which
     /// Chromium gives its new tab page, has one to show only where new tabs
     /// open an extension's page (`set_extension_new_tabs`): that page, which
-    /// Chromium loads in it. An empty page (`about:blank`) opens nothing. `index` (-1: none) and `pinned` are
-    /// what the extension asked for in `opener`'s window
+    /// Chromium loads in it. With the browser-wide windows-as-tabs setting
+    /// on, an explicitly requested about:blank is a real tab: its caller
+    /// may navigate the very same browser after creation. `index` (-1: none)
+    /// and `pinned` are what the extension asked for in `opener`'s window
     /// (`extension_tab_wishes`).
     pub(crate) fn expect_extension_tab(
         &self,
         opener: Option<&Browser>,
         url: String,
         background: bool,
-        (index, pinned): (i32, bool),
+        wishes: (i32, bool),
     ) -> bool {
         let Some(ours) = self.tab_owner(opener) else {
             return false;
         };
+        self.expect_extension_tab_beside(ours, opener, url, background, wishes, None)
+    }
+
+    /// The same for a tab no page of ours asked for: an extension's
+    /// background (its service worker) opens tabs on its own, and the
+    /// browser CEF asks with is the background's, which owns no page here.
+    /// The profile is the one of that browser's request context, and the
+    /// tab goes beside a page of that profile (`fallback_tab_owner`); a
+    /// context Magnetite did not make, or a profile with no page open,
+    /// takes nothing. Only with the setting on (`set_windows_as_tabs`):
+    /// off, such a tab is left to Chromium, whose window then goes the
+    /// stray way (`stray.rs`), as before.
+    pub(crate) fn expect_extension_tab_from_context(
+        &self,
+        opener: Option<&Browser>,
+        url: String,
+        background: bool,
+        wishes: (i32, bool),
+    ) -> bool {
+        if !self.windows_as_tabs() {
+            return false;
+        }
+        let Some(source) = opener else {
+            return false;
+        };
+        let Some(profile) = source
+            .host()
+            .and_then(|h| h.request_context())
+            .and_then(|c| self.context_id_of(&c))
+        else {
+            return false;
+        };
+        let Some(ours) = self.fallback_tab_owner(&profile) else {
+            return false;
+        };
+        let fallback = FallbackTabOwner {
+            owner: ours,
+            source_browser: source.identifier(),
+            profile,
+        };
+        self.expect_extension_tab_beside(ours, opener, url, background, wishes, Some(fallback))
+    }
+
+    /// The page a tab an extension's background opens goes beside, in
+    /// profile `profile`: the page of that profile that had the keyboard
+    /// last in the current window, else the one shown there, else the
+    /// profile's most recently made page. None: the profile has no page.
+    fn fallback_tab_owner(&self, profile: &str) -> Option<ContentId> {
+        // last_focused is Linux-only; elsewhere top_page_id uses the
+        // focused split pane or the shown page. It locks the engine itself,
+        // so compute it before taking the lock below.
+        #[cfg(not(target_os = "linux"))]
+        let last_focused = self.top_page_id();
+        let inner = self.lock();
+        #[cfg(target_os = "linux")]
+        let last_focused = inner.win.last_focused;
+        let pages: Vec<(ContentId, u64)> = inner
+            .contents
+            .iter()
+            .filter(|(_, c)| c.profile == profile && c.mini.is_none())
+            .map(|(id, c)| (*id, c.serial))
+            .collect();
+        pick_fallback_owner(&pages, last_focused, inner.win.shown)
+    }
+
+    /// Register the tab an extension opens for `url` beside page `ours`
+    /// (`expect_extension_tab`, `expect_extension_tab_from_context`).
+    fn expect_extension_tab_beside(
+        &self,
+        ours: ContentId,
+        opener: Option<&Browser>,
+        url: String,
+        background: bool,
+        (index, pinned): (i32, bool),
+        fallback: Option<FallbackTabOwner>,
+    ) -> bool {
         let url = if crate::stray::asks_new_tab_page(opener, &url) {
             let Some(page) = self.new_tab_page_beside(ours) else {
                 return false;
             };
             page.url
-        } else if crate::stray::opens_nothing(opener, &url) {
+        } else if extension_tab_opens_nothing(
+            &url,
+            crate::stray::opens_nothing(opener, &url),
+            self.windows_as_tabs(),
+        ) {
             return false;
         } else {
             url
@@ -403,6 +494,7 @@ impl Engine {
             url,
             background,
             by: OpenedBy::Extension(ExtensionTabPlace::new(ours, index, pinned)),
+            fallback,
         });
         true
     }
@@ -428,11 +520,13 @@ impl Engine {
 
     /// Whether the tab the page in `opener` asks for, in front and showing
     /// `url`, comes to us as the page's own popup (`adopt_extension_tab`
-    /// takes its view) and not as an address to open. The page then gets a
+    /// takes its view) and not as an address to open. A page's pop-up
+    /// window (`window.open` with window features) is asked for this way
+    /// too, with windows as tabs on (`on_before_popup`). The page then gets a
     /// window back, as in other browsers: one that gets none takes its
     /// popup for blocked, and some then go to the address themselves, so it
     /// opened twice (the ads in Google's results). Not for a page locked to
-    /// its site, whose links open as a peek, unless it is a sign-in
+    /// its site, whose outbound links are routed by the app, unless it is a sign-in
     /// (`site_lock::is_authorization_request`) that has to report back to
     /// the page and no rule opens as an isolated tab (the app's route does
     /// that). Nor for a mini window, whose tabs open in the main window, or
@@ -453,6 +547,7 @@ impl Engine {
             url: url.to_string(),
             background: false,
             by: OpenedBy::Page(id),
+            fallback: None,
         });
         true
     }
@@ -468,23 +563,48 @@ impl Engine {
     /// in `source`'s profile, as `build_content` makes one. The extension
     /// holds this very tab, so nothing is loaded a second time and the id
     /// it got stays good. CEF needs the view in a window before this
-    /// returns. False if no such tab is expected, or `source` is no page
-    /// of ours any more: CEF then gives the view a window of its own.
+    /// returns. False if no such tab is expected, or the source cannot be
+    /// matched to its live page or verified same-profile fallback owner:
+    /// CEF then gives the view a window of its own.
     pub(crate) fn adopt_extension_tab(&self, source: &BrowserView, view: &BrowserView) -> bool {
-        let (tab, opener, id) = {
-            let mut inner = self.lock();
-            let Some(tab) = inner.pending_tab.take() else {
+        let Some(tab) = self.lock().pending_tab.take() else {
+            return false;
+        };
+        // A context-based request may come from a view which is not a page
+        // we own. Verify the same actual requesting browser and context
+        // before using the fallback owner recorded when CEF asked.
+        if let Some(fallback) = &tab.fallback {
+            let Some(browser) = source.browser() else {
                 return false;
             };
-            let mut target = View::from(source);
-            let opener = (inner.contents.values())
-                .find(|c| {
+            if browser.identifier() != fallback.source_browser
+                || browser
+                    .host()
+                    .and_then(|h| h.request_context())
+                    .and_then(|c| self.context_id_of(&c))
+                    .as_deref()
+                    != Some(fallback.profile.as_str())
+            {
+                return false;
+            }
+        }
+        let (opener, id) = {
+            let mut inner = self.lock();
+            let opener = if let Some(fallback) = &tab.fallback {
+                inner
+                    .contents
+                    .get(&fallback.owner)
+                    .filter(|c| c.profile == fallback.profile && c.mini.is_none())
+            } else {
+                let mut target = View::from(source);
+                inner.contents.values().find(|c| {
                     c.view.is(&mut target) || c.shadow.as_ref().is_some_and(|s| s.is(&mut target))
                 })
-                .map(|c| (c.profile.clone(), c.ephemeral, c.protected));
+            }
+            .map(|c| (c.profile.clone(), c.ephemeral, c.protected));
             let id = inner.next_id;
             inner.next_id += 1;
-            (tab, opener, id)
+            (opener, id)
         };
         let Some((profile, ephemeral, protected)) = opener else {
             return false;
@@ -1927,8 +2047,9 @@ wrap_browser_view_delegate! {
             if is_devtools != 0 {
                 return Some(crate::devdock::DevToolsViewDelegate::new());
             }
-            // An extension's tab, or a page's, becomes a page like this
-            // one; a page's popup window keeps CEF's default view.
+            // An extension's tab, or a page's — its pop-up window taken as
+            // one included — becomes a page like this one; a popup window
+            // not taken as a tab keeps CEF's default view.
             let engine = Engine::global();
             let tab = engine.lock().pending_tab.is_some();
             tab.then(|| ContentViewDelegate::new(engine.chrome_toolbar()))
@@ -1940,9 +2061,10 @@ wrap_browser_view_delegate! {
             is_devtools: ::std::os::raw::c_int,
         ) -> ::std::os::raw::c_int {
             // DevTools dock beside the page unless the user wants Chromium's
-            // own window. An extension's tab, or a page's, becomes a page of ours. A
-            // page's popup window (the only other popup that gets here, see
-            // on_before_popup) gets CEF's default window.
+            // own window. An extension's tab, or a page's, becomes a page of
+            // ours. A page's popup window that was not taken as a tab (the
+            // only other popup that gets here, see `on_before_popup`) gets
+            // CEF's default window.
             match (is_devtools != 0, browser_view, popup_browser_view) {
                 (true, Some(source), Some(tools)) => i32::from(Engine::global().dock_devtools(source, tools)),
                 (false, Some(source), Some(tab)) => i32::from(Engine::global().adopt_extension_tab(source, tab)),
@@ -2457,10 +2579,108 @@ wrap_navigation_entry_visitor! {
     }
 }
 
+/// An ordinary web popup may become a tab, but keep explicit authorization
+/// windows and special/non-web popups on the native path. The caller checks
+/// the opener's isolation rule before taking the popup.
+pub(crate) fn page_popup_as_tab(url: &str, enabled: bool) -> bool {
+    enabled
+        && (url.starts_with("https://") || url.starts_with("http://"))
+        && !crate::site_lock::is_authorization_request(url)
+}
+
+/// A caller can create an explicit blank tab, retain its Chromium ID and
+/// navigate it later. Keep the old behavior when the global switch is off;
+/// do not change implicit new-tab pages or special blank page popups.
+fn extension_tab_opens_nothing(url: &str, opens_nothing: bool, windows_as_tabs: bool) -> bool {
+    opens_nothing && !(windows_as_tabs && url == "about:blank")
+}
+
+/// The page of one profile a tab an extension's background opens goes
+/// beside (`Engine::fallback_tab_owner`): among `pages` — the profile's
+/// pages as `(id, serial)` — the one that had the keyboard last, else the
+/// one shown, else the most recently made (the highest serial). A focused
+/// or shown page of another profile does not count.
+fn pick_fallback_owner(
+    pages: &[(ContentId, u64)],
+    last_focused: Option<ContentId>,
+    shown: Option<ContentId>,
+) -> Option<ContentId> {
+    let among = |id: ContentId| pages.iter().any(|(page, _)| *page == id);
+    if let Some(id) = last_focused.filter(|id| among(*id)) {
+        return Some(id);
+    }
+    if let Some(id) = shown.filter(|id| among(*id)) {
+        return Some(id);
+    }
+    pages
+        .iter()
+        .max_by_key(|(_, serial)| *serial)
+        .map(|(id, _)| *id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::SidebarSide::{Left, Right};
+
+    #[test]
+    fn popup_policy_keeps_auth_and_special_page_popups_as_windows() {
+        let web = "https://example.org/";
+        assert!(page_popup_as_tab(web, true));
+        assert!(!page_popup_as_tab(web, false));
+        for url in [
+            "https://login.example.org/auth?client_id=app&response_type=code",
+            "https://login.example.org/auth?client_id=app&request_uri=ref",
+            "",
+            "about:blank",
+            "chrome-extension://example/popup.html",
+            "devtools://devtools/",
+            "data:text/html,x",
+        ] {
+            assert!(!page_popup_as_tab(url, true), "{url}");
+        }
+    }
+
+    #[test]
+    fn popup_policy_preserves_explicit_blank_tabs_only_when_enabled() {
+        assert!(!extension_tab_opens_nothing("about:blank", true, true));
+        assert!(extension_tab_opens_nothing("about:blank", true, false));
+        for url in [
+            "",
+            "chrome://newtab",
+            "chrome-extension://example/newtab.html",
+        ] {
+            assert!(extension_tab_opens_nothing(url, true, true), "{url}");
+            assert!(extension_tab_opens_nothing(url, true, false), "{url}");
+        }
+        for enabled in [true, false] {
+            assert!(!extension_tab_opens_nothing(
+                "https://example.org/",
+                false,
+                enabled
+            ));
+        }
+    }
+
+    #[test]
+    fn a_fallback_owner_is_the_profiles_page_that_had_the_keyboard_last() {
+        // (id, serial): page 3 was made last, page 2 had the keyboard last.
+        let pages = [(1, 10), (2, 20), (3, 30)];
+        assert_eq!(pick_fallback_owner(&pages, Some(2), Some(3)), Some(2));
+        // The shown page is next, then the most recently made one.
+        assert_eq!(pick_fallback_owner(&pages, None, Some(1)), Some(1));
+        assert_eq!(pick_fallback_owner(&pages, None, None), Some(3));
+    }
+
+    #[test]
+    fn a_fallback_owner_ignores_pages_of_another_profile() {
+        let pages = [(1, 10), (2, 20)];
+        // Focused and shown are pages of another profile (not in `pages`):
+        // the profile's most recently made page is the owner.
+        assert_eq!(pick_fallback_owner(&pages, Some(9), Some(8)), Some(2));
+        // No page of the profile: no owner, the tab is not taken.
+        assert_eq!(pick_fallback_owner(&[], Some(1), Some(1)), None);
+    }
 
     #[test]
     fn a_peek_fits_a_narrow_area() {

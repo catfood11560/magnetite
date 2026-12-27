@@ -128,6 +128,10 @@
   "general": {
     "windows": {
       "title": "Fenster",
+      "as_tabs": {
+        "label": "Automatisch geöffnete Fenster als Tabs öffnen",
+        "hint": "Wenn eine Webseite oder Erweiterung automatisch ein neues Fenster öffnet, wird es nach Möglichkeit als Tab geöffnet. Bestimmte eigene Fenster, Entwicklerwerkzeuge und Bild-im-Bild bleiben separate Fenster."
+      },
       "single": {
         "label": "Ein-Fenster-Modus",
         "hint": "Alles bleibt in einem Fenster. Die Tastenkombination für „Neues Fenster“ öffnet stattdessen einen neuen Tab.",

@@ -54,11 +54,14 @@ and a web page's process may load a local file only once the user dropped
 it there: Chromium turns any other into `about:blank#blocked` before
 Magnetite sees it (`on_open_urlfrom_tab`).
 
-A page's popup window (`window.open` with window features) is not routed
-through this policy: Chromium opens it as its own window in the page's
-profile, with the opener connection sign-in flows need, under Chromium's
-own rules for popups (as in Chrome: no top-level `data:`, popups need a
-click). The same holds for a page's picture-in-picture window
+A page's popup window (`window.open` with window features) is created by
+Chromium in the page's profile under Chromium's own popup rules (as in
+Chrome: no top-level `data:`, popups need a click). With the windows-as-tabs
+setting on, ordinary HTTP(S) popups may be adopted as tabs, preserving that
+browser and its opener and enforcing the page-source address policy when
+the app keeps the tab. Explicit authorization requests and other special
+popups keep their own window, with the opener connection sign-in flows
+need. The same holds for a page's picture-in-picture window
 (`documentPictureInPicture`), which has no address of its own: its page
 belongs to its opener. `javascript:` and `data:` never open in a tab. Only typed input is turned into a
 search; search and site search addresses are `https://` with `%s` only

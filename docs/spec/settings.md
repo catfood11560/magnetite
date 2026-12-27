@@ -62,6 +62,10 @@ A section's name has no "&": "Tabs and archive".
   what a click on the sidebar's library button opens (`archive.md`),
   where downloads are saved (`downloads.md`), Magnetite's language, spell
   check and the languages websites are asked for, and the welcome page.
+  - **Open automatically created windows as tabs** is on unless turned off.
+    Supported automatic windows become tabs; explicit sign-in and extension
+    pop-up windows, developer tools and picture-in-picture remain separate.
+    This device's own, never synced (`extension-window-separation.md`).
   - **Single window mode** is off unless turned on: New Window (`Cmd+N`)
     opens another window on the same sidebar. Every window shows the same
     spaces and tabs, a tab is on screen in one window at most (choosing it
