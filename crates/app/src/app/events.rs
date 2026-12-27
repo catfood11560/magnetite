@@ -34,6 +34,7 @@ impl EngineDelegate for MagnetiteApp {
                 engine.set_extension_new_tabs(self.with_state(|s| {
                     s.settings.new_tab_opens == crate::state::NewTabOpens::Extension
                 }));
+                engine.set_windows_as_tabs(self.with_state(|s| s.settings.windows_as_tabs));
                 magnetite_engine::set_global_privacy_control(
                     self.with_state(|s| s.settings.global_privacy_control),
                 );

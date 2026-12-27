@@ -95,6 +95,12 @@ pub struct Settings {
     /// (`EngineConfig::keep_unpacked_extensions`). This device's own choice,
     /// never synced.
     pub keep_unpacked_extensions: bool,
+    /// Windows Chromium opens by itself — an extension's tab asked for
+    /// from its background, a stray window — become tabs of the main
+    /// window instead of separate windows
+    /// (`extension-window-separation.md`). On unless turned off. This
+    /// device's own choice, never synced.
+    pub windows_as_tabs: bool,
     /// How the sidebar and Magnetite's own pages look.
     pub appearance: Appearance,
     /// Pop a playing video out (picture-in-picture) when leaving its tab.
@@ -1225,6 +1231,7 @@ impl Default for Settings {
             quick_search: None,
             chrome_toolbar: false,
             keep_unpacked_extensions: false,
+            windows_as_tabs: true,
             appearance: Appearance::default(),
             auto_pip: true,
             single_window: false,

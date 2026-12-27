@@ -1,0 +1,89 @@
+name: Popup tabs Windows builds
+
+on:
+  push:
+    branches: ['build/popup-v0.0.38-b043f22']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: popup-tabs-v038-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'catfood11560/magnetite' && github.ref == 'refs/heads/build/popup-v0.0.38-b043f22'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-latest
+          - arch: aarch64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: v0.0.38
+      FEATURE_SHA: b043f22420f618383e9f3bf6027058bfb592cd66
+      ARCH: ${{ matrix.arch }}
+      ARTIFACT_NAME: Magnetite-popup-v0.0.38-windows-${{ matrix.arch }}-b043f22-installer
+      CARGO_TERM_COLOR: always
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Check locales and test popup owner selection
+        run: |
+          set -euo pipefail
+          source scripts/lib.sh
+          node crates/ui/web/scripts/locales.mjs --missing
+          cargo test --locked -p magnetite-ui
+          libs="$(target_dir)/debug"
+          PATH="$libs:$PATH" cargo test --locked -p magnetite-engine fallback_owner
+      - name: Install Inno Setup if needed
+        run: |
+          if [[ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" && ! -f "/c/Program Files/Inno Setup 6/ISCC.exe" ]]; then
+            choco install innosetup --yes --no-progress
+          fi
+      - name: Build complete Windows package and installer
+        run: scripts/build.sh --release
+      - name: Verify and package
+        run: |
+          set -euo pipefail
+          source scripts/lib.sh
+          version="$(workspace_version)"
+          [[ "v$version" == "$TAG" ]]
+          [[ "$(host_arch)" == "$ARCH" ]]
+          stage="dist/magnetite-$version"
+          test -s "$stage/magnetite.exe"
+          test -s "$stage/magnetite.dll"
+          test -s "$stage/libcef.dll"
+          test -s "$stage/ui/index.html"
+          test -s "$stage/LICENSE"
+          "$stage/magnetite.exe" --help > "$RUNNER_TEMP/magnetite-help.txt"
+          mkdir -p upload
+          output="$ARTIFACT_NAME.zip"
+          printf 'Unofficial fork build with popup-to-tab setting\nUpstream: %s (7ece5e80d874c8ca89ed259d6257eb9c2f051bb8)\nFeature commit: %s\nBuild commit: %s\nArchitecture: %s\nUnsigned Windows binaries. Installer shares official AppId and may replace an installed copy. Back up your browser profile before installing. Accepting an official update may replace this build and remove its fork feature. Do not leave your daily-use browser without security updates.\n' "$TAG" "$FEATURE_SHA" "$(git rev-parse HEAD)" "$ARCH" > "$stage/BUILD-INFO.txt"
+          7z a -tzip -bso0 -bsp0 "$PWD/upload/$output" "$stage"
+          7z t "$PWD/upload/$output"
+          installer="dist/Magnetite-$version-windows-$ARCH-setup.exe"
+          test -s "$installer"
+          cp "$installer" "upload/Magnetite-popup-$version-windows-$ARCH-b043f22-setup.exe"
+          cp "$stage/BUILD-INFO.txt" upload/
+          cp "$RUNNER_TEMP/magnetite-help.txt" upload/
+          (cd upload && sha256sum *.zip *.exe > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.arch == 'x86_64' && 'Magnetite-popup-v0.0.38-windows-x86_64-b043f22-installer' || 'Magnetite-popup-v0.0.38-windows-aarch64-b043f22-installer' }}
+          path: upload/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

@@ -395,6 +395,13 @@
         "hint": "Maintient actives les extensions non empaquetées même lorsque le mode développeur est désactivé (y compris celles installées dans votre profil par un autre programme). Prend effet au prochain redémarrage de Magnetite.",
         "hint_help": "Les extensions Manifest V2 ne peuvent être chargées qu’en mode non empaqueté, et Chromium les désactive automatiquement dès que le mode développeur est coupé."
       }
+    },
+    "windows": {
+      "title": "Fenêtres",
+      "as_tabs": {
+        "label": "Ouvrir les fenêtres contextuelles dans des onglets",
+        "hint": "Les onglets et fenêtres ouverts par une extension, les fenêtres ouvertes automatiquement par Chromium et les fenêtres contextuelles d’une page deviennent des onglets de cette fenêtre plutôt que des fenêtres distinctes. Les fenêtres contextuelles explicitement demandées par une extension, les outils de développement et le mode image dans l’image restent des fenêtres."
+      }
     }
   },
   "developer": {

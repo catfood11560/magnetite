@@ -390,6 +390,13 @@
         "hint": "Entpackte Erweiterungen bleiben aktiv, auch wenn der Entwicklermodus aus ist – auch eine, die ein anderes Programm in dein Profil gelegt hat. Wird nach einem Neustart von Magnetite wirksam.",
         "hint_help": "Manifest-V2-Erweiterungen lassen sich nur entpackt laden, und Chromium deaktiviert entpackte Erweiterungen, solange der Entwicklermodus aus ist."
       }
+    },
+    "windows": {
+      "title": "Fenster",
+      "as_tabs": {
+        "label": "Popup-Fenster als Tabs öffnen",
+        "hint": "Tabs und Fenster, die eine Erweiterung öffnet, Fenster, die Chromium von selbst öffnet, und die Popup-Fenster einer Seite werden zu Tabs dieses Fensters statt zu eigenen Fenstern. Popup-Fenster, die eine Erweiterung ausdrücklich verlangt, DevTools und Bild-im-Bild bleiben Fenster."
+      }
     }
   },
   "developer": {
