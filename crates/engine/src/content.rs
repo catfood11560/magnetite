@@ -429,14 +429,21 @@ impl Engine {
     /// last in the current window, else the one shown there, else the
     /// profile's most recently made page. None: the profile has no page.
     fn fallback_tab_owner(&self, profile: &str) -> Option<ContentId> {
+        // last_focused is Linux-only in upstream v0.0.38. On other
+        // platforms top_page_id uses the focused split pane or shown page.
+        // Compute it before taking the lock: top_page_id locks the engine.
+        #[cfg(not(target_os = "linux"))]
+        let last_focused = self.top_page_id();
         let inner = self.lock();
+        #[cfg(target_os = "linux")]
+        let last_focused = inner.win.last_focused;
         let pages: Vec<(ContentId, u64)> = inner
             .contents
             .iter()
             .filter(|(_, c)| c.profile == profile)
             .map(|(id, c)| (*id, c.serial))
             .collect();
-        pick_fallback_owner(&pages, inner.win.last_focused, inner.win.shown)
+        pick_fallback_owner(&pages, last_focused, inner.win.shown)
     }
 
     /// Register the tab an extension opens for `url` beside page `ours`
